@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School of The Lord’s Violinists (School of TLV) — Student Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <style>
+    /* Dynamic Theme Variables managed by Director Appearance Panel */
+    :root {
+      --color-espresso: #3B2A20;
+      --color-taupe: #8C735B;
+      --color-taupe-light: #B59F88;
+      --color-burnt: #C85A17;
+      --color-burnt-dark: #A3460F;
+      --color-cream: #FAF6F0;
+      --color-parchment: #F1EAE0;
+      --color-charcoal: #241B15;
+    }
+
+    body {
+      background-color: var(--color-parchment);
+      color: var(--color-charcoal);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Certificate Styles */
+    .cert-outer {
+      background-color: var(--color-taupe);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
+    }
+    .cert-inner {
+      background-color: var(--color-cream);
+      border: 6px solid var(--color-burnt);
+      border-radius: 8px;
+    }
+
+    /* Smooth custom scrollbars for horizontal tables/certs */
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--color-taupe-light);
+      border-radius: 999px;
+    }
+
+    @media print {
+      @page {
+        size: A5 landscape;
+        margin: 6mm;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #printable-cert, #printable-cert * {
+        visibility: visible !important;
+      }
+      #printable-cert {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            espresso: 'var(--color-espresso)',
+            taupe: 'var(--color-taupe)',
+            'taupe-light': 'var(--color-taupe-light)',
+            burnt: 'var(--color-burnt)',
+            'burnt-dark': 'var(--color-burnt-dark)',
+            cream: 'var(--color-cream)',
+            parchment: 'var(--color-parchment)',
+            charcoal: 'var(--color-charcoal)'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-root" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none no-print"></div>
+
+  <!-- Main App Root -->
+  <div id="app" class="flex-1 flex flex-col"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm no-print"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Safe Storage Wrapper (works even in restricted iframes) ---
+      const STORAGE_KEY = 'school_of_tlv_portal_v1';
+      let memoryStore = null;
+
+      function readStore() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {
+          if (memoryStore) return JSON.parse(JSON.stringify(memoryStore));
+        }
+        return null;
+      }
+
+      function writeStore(data) {
+        memoryStore = JSON.parse(JSON.stringify(data));
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+          // Fallback to in-memory store silently
+        }
+      }
+
+      // --- Default Theme & Branding Settings ---
+      const DEFAULT_SETTINGS = {
+        primaryDark: '#3B2A20',
+        accent: '#C85A17',
+        secondary: '#8C735B',
+        pageBg: '#F1EAE0',
+        cardBg: '#FAF6F0',
+        logoUrl: '',
+        heroBgUrl: '',
+        heroOverlay: 72, // percentage opacity for readability overlay
+        certImageUrl: '',
+        directorName: 'Bro. Michael',
+        tagline: 'Musicianship • Discipline • Mentorship'
+      };
+
+      // Quick Theme Presets for Director
+      const THEME_PRESETS = [
+        {
+          id: 'classic',
+          name: 'Classic Violin Wood',
+          primaryDark: '#3B2A20',
+          accent: '#C85A17',
+          secondary: '#8C735B',
+          pageBg: '#F1EAE0',
+          cardBg: '#FAF6F0'
+        },
+        {
+          id: 'royal',
+          name: 'Royal Strings Navy & Gold',
+          primaryDark: '#1B263B',
+          accent: '#C59B27',
+          secondary: '#415A77',
+          pageBg: '#ECEFF4',
+          cardBg: '#FFFFFF'
+        },
+        {
+          id: 'emerald',
+          name: 'Emerald Conservatory',
+          primaryDark: '#183A2F',
+          accent: '#B87333',
+          secondary: '#4E7363',
+          pageBg: '#EDF3F0',
+          cardBg: '#FAFDFB'
+        },
+        {
+          id: 'sepia',
+          name: 'Warm Sepia Parchment',
+          primaryDark: '#4A3321',
+          accent: '#9E4B23',
+          secondary: '#9C8265',
+          pageBg: '#EDE3D2',
+          cardBg: '#FBF7F0'
+        }
+      ];
+
+      // --- Seed Data ---
+      const SEED_DATA = {
+        settings: Object.assign({}, DEFAULT_SETTINGS),
+        students: [
+          {
+            code: 'TLV-LV1-K9M4P',
+            fullName: 'Obanlearo Oluwapemsire',
+            phone: '+234 801 234 1011',
+            parentPhone: '+234 801 234 1012',
+            level: 'Level 1',
+            cohort: '2027',
+            quizAvg: 78,
+            videoAvg: 80,
+            attendanceAvg: 85,
+            assignedMentorCode: 'TLV-LV2-R7X2N',
+            dateIssued: '2026-12-23',
+            completionTarget: 'March 31, 2027',
+            certificateStatus: 'Enrollment Validated'
+          },
+          {
+            code: 'TLV-LV2-R7X2N',
+            fullName: 'Taiwo Fikayomi',
+            phone: '+234 802 345 2011',
+            parentPhone: '+234 802 345 2012',
+            level: 'Level 2',
+            cohort: '2027',
+            quizAvg: 88,
+            videoAvg: 90,
+            attendanceAvg: 95,
+            assignedMentorCode: '',
+            dateIssued: '2026-12-23',
+            completionTarget: 'March 31, 2027',
+            certificateStatus: 'Enrollment Validated'
+          },
+          {
+            code: 'TLV-LV2-H3W8Q',
+            fullName: 'Ime-Tom Zion Oluwatunmise',
+            phone: '+234 803 456 2021',
+            parentPhone: '+234 803 456 2022',
+            level: 'Level 2',
+            cohort: '2027',
+            quizAvg: 82,
+            videoAvg: 85,
+            attendanceAvg: 84,
+            assignedMentorCode: '',
+            dateIssued: '2026-12-23',
+            completionTarget: 'March 31, 2027',
+            certificateStatus: 'Enrollment Validated'
+          }
+        ],
+        news: [
+          {
+            id: 'news-1',
+            title: 'Welcome to the 2027 Session — Exposition Zoom Class',
+            category: 'Announcement',
+            target: 'All',
+            date: 'Dec 23, 2026',
+            body: 'Welcome to the School of The Lord’s Violinists (School of TLV) 2027 session! Our live Welcome & Level Exposition Zoom class will walk through the 3-month course plan, weekly quizzes, and Friday church practicals.'
+          },
+          {
+            id: 'news-2',
+            title: 'Level 2 Multi-Key Focus (G, C & E Major)',
+            category: 'Level 2',
+            target: 'Level 2',
+            date: 'Dec 22, 2026',
+            body: 'Level 2 students will study 5 dedicated songs mapped across G Major, C Major, and E Major while mentoring assigned Level 1 students with patience and maturity.'
+          }
+        ],
+        quizzes: [
+          {
+            id: 'q-1',
+            level: 'Level 1',
+            q: 'Which sequence correctly lists the notes of the G Major scale?',
+            opts: ['G-A-B-C-D-E-F-G', 'G-A-B-C-D-E-F#-G', 'G-A-Bb-C-D-E-F#-G', 'G-A#-B-C-D-E-F-G'],
+            ans: 1
+          },
+          {
+            id: 'q-2',
+            level: 'Level 1',
+            q: 'What is the standard interval formula for building a Major Scale?',
+            opts: ['T-S-T-T-S-T-T', 'T-T-T-S-T-T-S', 'T-T-S-T-T-T-S', 'S-T-T-S-T-T-T'],
+            ans: 2
+          },
+          {
+            id: 'q-3',
+            level: 'Level 2',
+            q: 'Why does Level 2 practice the same song across G, C, and E Major?',
+            opts: [
+              'To avoid tuning the violin',
+              'To build key transposition, fingerboard adaptation, and ensemble matching',
+              'To only use open strings',
+              'To play faster without a metronome'
+            ],
+            ans: 1
+          },
+          {
+            id: 'q-4',
+            level: 'Level 2',
+            q: 'How should a Level 2 student teacher handle a struggling Level 1 mentee?',
+            opts: [
+              'Ignore them until Friday',
+              'Play louder than them',
+              'Offer calm correction, patience, and maturity',
+              'Tell them to skip practice'
+            ],
+            ans: 2
+          },
+          {
+            id: 'q-5',
+            level: 'Level 3',
+            q: 'What helps keep recorded violin audio clean and free from clipping?',
+            opts: [
+              'Setting mic gain to maximum',
+              'Checking input levels and keeping steady bow contact point',
+              'Recording right on top of the bridge',
+              'Recording in a noisy hallway'
+            ],
+            ans: 1
+          },
+          {
+            id: 'q-6',
+            level: 'Level 3',
+            q: 'What distinguishes strong stage leadership during an ensemble performance?',
+            opts: [
+              'Playing as fast as possible',
+              'Clear visual cues, steady pulse, and listening to the whole group',
+              'Standing with your back to the team',
+              'Ignoring the accompaniment track'
+            ],
+            ans: 1
+          }
+        ]
+      };
+
+      // --- App State ---
+      const saved = readStore();
+      const db = saved && Array.isArray(saved.students) ? saved : JSON.parse(JSON.stringify(SEED_DATA));
+      db.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings || {});
+      if (!saved) writeStore(db);
+
+      const state = {
+        view: 'landing',        // 'landing' | 'student' | 'admin'
+        landingTab: 'login',    // 'login' | 'register'
+        studentTab: 'overview', // 'overview' | 'quiz' | 'certificate' | 'news'
+        adminTab: 'roster',     // 'roster' | 'news' | 'quizzes' | 'appearance'
+        adminFilter: 'ALL',
+        currentCode: null,
+        quizActive: false,
+        quizLastScore: null,
+        certPreviewCode: null
+      };
+
+      const ADMIN_CODE = 'SQ84T-k';
+
+      // --- Theme Helpers ---
+      function darkenHex(hex, amount) {
+        try {
+          const clean = hex.replace('#', '');
+          if (clean.length !== 6) return hex;
+          const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) * (1 - amount))));
+          const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) * (1 - amount))));
+          const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) * (1 - amount))));
+          return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+        } catch (e) {
+          return hex;
+        }
+      }
+
+      function lightenHex(hex, amount) {
+        try {
+          const clean = hex.replace('#', '');
+          if (clean.length !== 6) return hex;
+          const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) + (255 - parseInt(clean.slice(0, 2), 16)) * amount)));
+          const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) + (255 - parseInt(clean.slice(2, 4), 16)) * amount)));
+          const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) + (255 - parseInt(clean.slice(4, 6), 16)) * amount)));
+          return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+        } catch (e) {
+          return hex;
+        }
+      }
+
+      function applyTheme() {
+        const root = document.documentElement;
+        const st = db.settings;
+        root.style.setProperty('--color-espresso', st.primaryDark);
+        root.style.setProperty('--color-burnt', st.accent);
+        root.style.setProperty('--color-burnt-dark', darkenHex(st.accent, 0.2));
+        root.style.setProperty('--color-taupe', st.secondary);
+        root.style.setProperty('--color-taupe-light', lightenHex(st.secondary, 0.35));
+        root.style.setProperty('--color-parchment', st.pageBg);
+        root.style.setProperty('--color-cream', st.cardBg);
+      }
+
+      // Apply theme immediately on boot
+      applyTheme();
+
+      // --- General Helpers ---
+      function persist() {
+        writeStore(db);
+      }
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function calcOverall(s) {
+        return Math.round((Number(s.quizAvg) || 0) * 0.4 + (Number(s.videoAvg) || 0) * 0.3 + (Number(s.attendanceAvg) || 0) * 0.3);
+      }
+
+      function levelTitle(lvl) {
+        if (lvl === 'Level 3') return 'Level 3: Violin Demonstration';
+        if (lvl === 'Level 2') return 'Level 2: The Practice of Violin';
+        return 'Level 1: Violin Appreciation';
+      }
+
+      function generateCode(level) {
+        const tag = level === 'Level 3' ? 'LV3' : level === 'Level 2' ? 'LV2' : 'LV1';
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        do {
+          let rand = '';
+          for (let i = 0; i < 5; i++) {
+            rand += chars.charAt(Math.floor(Math.random() * chars.length));
+          }
+          code = `TLV-${tag}-${rand}`;
+        } while (db.students.some(s => s.code === code));
+        return code;
+      }
+
+      function getCumulativeQuizzes(level) {
+        const l1 = db.quizzes.filter(q => q.level === 'Level 1');
+        const l2 = db.quizzes.filter(q => q.level === 'Level 2');
+        const l3 = db.quizzes.filter(q => q.level === 'Level 3');
+        if (level === 'Level 3') return [...l1, ...l2, ...l3];
+        if (level === 'Level 2') return [...l1, ...l2];
+        return l1;
+      }
+
+      function toast(msg, type) {
+        const root = document.getElementById('toast-root');
+        if (!root) return;
+        const el = document.createElement('div');
+        const bg = type === 'error' ? 'bg-red-700 text-white' : type === 'info' ? 'bg-espresso text-cream' : 'bg-burnt text-white';
+        el.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold pointer-events-auto transition-opacity duration-300`;
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      function openModal(html) {
+        const root = document.getElementById('modal-root');
+        root.innerHTML = html;
+        root.classList.remove('hidden');
+        root.classList.add('flex');
+      }
+
+      function closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+        root.innerHTML = '';
+      }
+
+      // --- Built-in Custom Violin SVG Artwork ---
+      function violinIconSVG(className = 'w-8 h-8 text-white') {
+        return `
+          <svg viewBox="0 0 64 64" class="${className}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <!-- Scroll & Pegbox -->
+            <circle cx="32" cy="7" r="2.5" fill="currentColor" stroke="none"/>
+            <line x1="32" y1="9" x2="32" y2="23"/>
+            <line x1="27" y1="12" x2="37" y2="12"/>
+            <line x1="27" y1="16" x2="37" y2="16"/>
+            <!-- Violin Body -->
+            <path d="M32 23 C25 23 20 27 20 33 C20 37 24 39 24 41 C24 43 18 45 18 51 C18 57 24 60 32 60 C40 60 46 57 46 51 C46 45 40 43 40 41 C40 39 44 37 44 33 C44 27 39 23 32 23 Z" fill="currentColor" fill-opacity="0.18"/>
+            <!-- F-holes -->
+            <path d="M27 40 C26 42 28 44 27 46" stroke-width="1.6"/>
+            <path d="M37 40 C38 42 36 44 37 46" stroke-width="1.6"/>
+            <!-- Bridge & Tailpiece -->
+            <line x1="28.5" y1="45" x2="35.5" y2="45" stroke-width="2"/>
+            <path d="M30 50 L34 50 L33 58 L31 58 Z" fill="currentColor"/>
+            <!-- Bow -->
+            <line x1="12" y1="49" x2="54" y2="29" stroke-width="1.6" stroke-dasharray="1 0"/>
+            <line x1="14" y1="51" x2="52" y2="32" stroke-width="0.9" opacity="0.7"/>
+          </svg>
+        `;
+      }
+
+      // Detailed Certificate Violin & Bow Artwork
+      function violinSVG() {
+        return `
+          <svg viewBox="0 0 160 220" class="w-24 sm:w-28 h-auto mx-auto drop-shadow-md" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- Violin Bow (behind/diagonal) -->
+            <g transform="rotate(-24 80 120)">
+              <rect x="73" y="18" width="3.5" height="196" rx="1.5" fill="var(--color-espresso)"/>
+              <line x1="78" y1="24" x2="78" y2="206" stroke="#FAF6F0" stroke-width="1.3" opacity="0.9"/>
+              <rect x="72" y="198" width="7.5" height="12" rx="1.5" fill="#1F1610"/>
+            </g>
+            <!-- Main Violin -->
+            <g transform="translate(30, 8)">
+              <!-- Scroll & Pegbox -->
+              <circle cx="50" cy="10" r="6" fill="var(--color-espresso)"/>
+              <circle cx="50" cy="10" r="2.2" fill="var(--color-burnt)"/>
+              <rect x="46" y="14" width="8" height="20" rx="2" fill="var(--color-espresso)"/>
+              <!-- Tuning Pegs -->
+              <line x1="40" y1="18" x2="60" y2="18" stroke="#1F1610" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="40" y1="25" x2="60" y2="25" stroke="#1F1610" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Neck & Fingerboard -->
+              <rect x="46.5" y="34" width="7" height="58" fill="#1F1610"/>
+              <!-- Upper & Lower Bout Body -->
+              <path d="M50 74 C31 74 20 86 20 103 C20 116 32 122 32 130 C32 138 15 144 15 166 C15 188 31 200 50 200 C69 200 85 188 85 166 C85 144 68 138 68 130 C68 122 80 116 80 103 C80 86 69 74 50 74 Z"
+                    fill="var(--color-espresso)" stroke="var(--color-burnt)" stroke-width="2.2"/>
+              <!-- Inner Purfling Highlight -->
+              <path d="M50 80 C35 80 26 90 26 104 C26 114 37 121 37 130 C37 139 21 145 21 165 C21 183 34 194 50 194 C66 194 79 183 79 165 C79 145 63 139 63 130 C63 121 74 114 74 104 C74 90 65 80 50 80 Z"
+                    fill="none" stroke="var(--color-cream)" stroke-width="0.9" opacity="0.35"/>
+              <!-- F-holes -->
+              <path d="M35 126 C32 135 39 143 34 154" stroke="var(--color-cream)" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <path d="M65 126 C68 135 61 143 66 154" stroke="var(--color-cream)" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <!-- Bridge -->
+              <rect x="40" y="144" width="20" height="3.2" rx="1" fill="var(--color-cream)" opacity="0.95"/>
+              <!-- Tailpiece -->
+              <path d="M44 160 L56 160 L53 190 L47 190 Z" fill="#1F1610"/>
+              <!-- Chinrest -->
+              <ellipse cx="36" cy="186" rx="10" ry="7" fill="#1F1610" opacity="0.85"/>
+              <!-- 4 Strings -->
+              <line x1="47.5" y1="22" x2="46.5" y2="162" stroke="#FAF6F0" stroke-width="0.7" opacity="0.85"/>
+              <line x1="49.2" y1="22" x2="48.8" y2="162" stroke="#FAF6F0" stroke-width="0.7" opacity="0.85"/>
+              <line x1="50.8" y1="22" x2="51.2" y2="162" stroke="#FAF6F0" stroke-width="0.7" opacity="0.85"/>
+              <line x1="52.5" y1="22" x2="53.5" y2="162" stroke="#FAF6F0" stroke-width="0.7" opacity="0.85"/>
+            </g>
+          </svg>
+        `;
+      }
+
+      // Header Emblem helper: uses Director's uploaded Logo if present, else custom Violin Icon SVG
+      function renderEmblem(sizeClass = 'w-14 h-14', iconClass = 'w-9 h-9 text-white') {
+        if (db.settings.logoUrl) {
+          return `<img src="${esc(db.settings.logoUrl)}" alt="School of TLV Emblem" class="${sizeClass} rounded-2xl object-cover shadow-lg border-2 border-white/25 bg-white" />`;
+        }
+        return `
+          <div class="inline-flex items-center justify-center ${sizeClass} rounded-2xl bg-burnt shadow-lg border border-white/15">
+            ${violinIconSVG(iconClass)}
+          </div>
+        `;
+      }
+
+      // --- Certificate Renderer ---
+      function renderCertificateHTML(s) {
+        const certArt = db.settings.certImageUrl
+          ? `<img src="${esc(db.settings.certImageUrl)}" alt="Certificate Artwork" class="w-28 h-28 object-cover rounded-xl mx-auto shadow-lg border-2 border-cream/30 bg-white/10" />`
+          : violinSVG();
+
+        const certLogo = db.settings.logoUrl
+          ? `<img src="${esc(db.settings.logoUrl)}" alt="Logo" class="w-10 h-10 object-cover rounded-lg mx-auto mb-2 border border-cream/30 bg-white" />`
+          : '';
+
+        return `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+              <div>
+                <h3 class="font-serif text-xl font-bold text-espresso">Certificate of Enrollment &amp; Course Validation</h3>
+                <p class="text-xs text-taupe">A5 Landscape — Ready to print or save as PDF.</p>
+              </div>
+              <button id="btn-print-cert" class="px-5 py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white text-xs font-semibold shadow-sm transition">Print Certificate</button>
+            </div>
+            <div class="overflow-x-auto pb-2">
+              <div id="printable-cert" class="cert-outer min-w-[660px] max-w-[820px] mx-auto">
+                <div class="grid grid-cols-12 gap-4 items-center">
+                  <div class="col-span-4 text-center text-cream px-2 py-4">
+                    ${certLogo}
+                    <p class="font-serif italic text-xl leading-tight">School of The<br/>Lord’s Violinists</p>
+                    <p class="text-[11px] tracking-[0.2em] uppercase mt-2 font-semibold">School of TLV</p>
+                    <p class="text-[9px] text-cream/85 mt-1">${esc(db.settings.tagline || 'Musicianship • Discipline • Mentorship')}</p>
+                    <div class="mt-3">${certArt}</div>
+                  </div>
+                  <div class="col-span-8 cert-inner p-6 text-center text-charcoal">
+                    <p class="font-serif text-2xl font-bold text-espresso tracking-wide">CERTIFICATE OF ENROLLMENT</p>
+                    <p class="text-[11px] font-semibold tracking-[0.18em] text-charcoal/80 mt-0.5">&amp; COURSE VALIDATION</p>
+                    <p class="font-serif italic text-sm text-charcoal/75 mt-4">This is to certify that</p>
+                    <div class="mt-2 mb-1 border-b border-charcoal/60 pb-1">
+                      <p class="font-serif text-2xl font-bold text-espresso">${esc(s.fullName)}</p>
+                    </div>
+                    <p class="text-[9px] uppercase tracking-[0.18em] text-taupe font-semibold">Student Full Name</p>
+                    <p class="text-xs text-charcoal/85 mt-3">is duly enrolled in the <strong>${esc(s.cohort || '2027')} Session</strong> of</p>
+                    <p class="text-sm font-bold text-espresso">School of The Lord’s Violinists (School of TLV)</p>
+                    <div class="mt-4 max-w-sm mx-auto space-y-1 text-xs text-left">
+                      <div class="flex justify-between border-b border-dashed border-taupe/40 pb-1">
+                        <span class="text-taupe font-semibold uppercase text-[10px]">Level:</span>
+                        <span class="font-bold text-espresso">${esc(levelTitle(s.level))}</span>
+                      </div>
+                      <div class="flex justify-between border-b border-dashed border-taupe/40 pb-1">
+                        <span class="text-taupe font-semibold uppercase text-[10px]">Access Code:</span>
+                        <span class="font-mono font-bold text-espresso">${esc(s.code)}</span>
+                      </div>
+                      <div class="flex justify-between border-b border-dashed border-taupe/40 pb-1">
+                        <span class="text-taupe font-semibold uppercase text-[10px]">Status:</span>
+                        <span class="font-bold text-burnt">${esc(s.certificateStatus || 'Enrollment Validated')}</span>
+                      </div>
+                      <div class="flex justify-between pb-1">
+                        <span class="text-taupe font-semibold uppercase text-[10px]">Target Completion:</span>
+                        <span class="font-bold text-espresso">${esc(s.completionTarget || 'March 31, 2027')}</span>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-6 mt-6 text-center">
+                      <div>
+                        <p class="border-b border-charcoal/50 pb-1 text-xs font-medium">${esc(s.dateIssued || '2026-12-23')}</p>
+                        <p class="text-[9px] uppercase tracking-wider text-taupe mt-1 font-semibold">Date Issued</p>
+                      </div>
+                      <div>
+                        <p class="border-b border-charcoal/50 pb-1 font-serif italic text-xs font-bold text-espresso">${esc(db.settings.directorName || 'Bro. Michael')}</p>
+                        <p class="text-[9px] uppercase tracking-wider text-taupe mt-1 font-semibold">Director / Lead Instructor</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // --- Main Render ---
+      function render() {
+        applyTheme();
+        const app = document.getElementById('app');
+        if (!app) return;
+        if (state.view === 'landing') {
+          app.innerHTML = renderLanding();
+          bindLanding();
+        } else if (state.view === 'student') {
+          const s = db.students.find(x => x.code === state.currentCode);
+          if (!s) {
+            state.view = 'landing';
+            render();
+            return;
+          }
+          app.innerHTML = renderStudent(s);
+          bindStudent(s);
+        } else if (state.view === 'admin') {
+          app.innerHTML = renderAdmin();
+          bindAdmin();
+        }
+      }
+
+      // --- 1. LANDING VIEW ---
+      function renderLanding() {
+        const isLogin = state.landingTab === 'login';
+        const hasHeroBg = Boolean(db.settings.heroBgUrl);
+        const overlayOpacity = Math.max(0, Math.min(100, Number(db.settings.heroOverlay ?? 72))) / 100;
+
+        return `
+          <div class="min-h-screen flex flex-col justify-between relative overflow-hidden bg-gradient-to-b from-espresso via-taupe to-parchment">
+            ${hasHeroBg ? `
+              <!-- Director Custom Hero Background -->
+              <div class="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none"
+                   style="background-image: url('${esc(db.settings.heroBgUrl)}');"></div>
+              <div class="fixed inset-0 z-0 pointer-events-none"
+                   style="background: linear-gradient(to bottom, var(--color-espresso), var(--color-taupe)); opacity: ${overlayOpacity};"></div>
+            ` : `
+              <!-- Subtle Decorative Violin Silhouette Watermarks -->
+              <div class="fixed -left-16 bottom-6 w-64 h-64 opacity-[0.07] pointer-events-none text-cream rotate-[-18deg] z-0">
+                ${violinIconSVG('w-full h-full')}
+              </div>
+              <div class="fixed -right-14 top-10 w-72 h-72 opacity-[0.06] pointer-events-none text-cream rotate-[16deg] z-0">
+                ${violinIconSVG('w-full h-full')}
+              </div>
+            `}
+
+            <header class="relative z-10 pt-10 pb-6 px-4 text-center text-cream">
+              <div class="flex justify-center mb-3">
+                ${renderEmblem('w-16 h-16', 'w-10 h-10 text-white')}
+              </div>
+              <h1 class="font-serif text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-sm">School of The Lord’s Violinists</h1>
+              <span class="inline-block mt-2 px-3 py-1 rounded-full bg-white/15 text-cream text-[11px] font-semibold uppercase tracking-[0.2em]">School of TLV</span>
+              <p class="text-xs text-cream/85 mt-2 tracking-wide">${esc(db.settings.tagline || 'Musicianship • Discipline • Mentorship')}</p>
+            </header>
+
+            <main class="relative z-10 px-4 pb-8 flex-1 flex items-start justify-center">
+              <div class="w-full max-w-md bg-cream rounded-2xl shadow-2xl border border-taupe/20 overflow-hidden">
+                <div class="grid grid-cols-2 gap-1 p-1.5 bg-parchment border-b border-taupe/15 text-xs font-semibold">
+                  <button data-ltab="login" class="py-2.5 rounded-xl transition ${isLogin ? 'bg-espresso text-cream shadow-sm' : 'text-espresso/75 hover:bg-cream'}">Access Code Login</button>
+                  <button data-ltab="register" class="py-2.5 rounded-xl transition ${!isLogin ? 'bg-espresso text-cream shadow-sm' : 'text-espresso/75 hover:bg-cream'}">New Student Registration</button>
+                </div>
+
+                <div class="p-6">
+                  ${isLogin ? `
+                    <h2 class="font-serif text-xl font-bold text-espresso">Sign In</h2>
+                    <p class="text-xs text-charcoal/70 mt-1 mb-4">Enter your personal Access Code to open your dashboard.</p>
+                    <form id="form-login" class="space-y-4">
+                      <div>
+                        <label class="block text-xs font-semibold text-espresso mb-1.5">Access Code</label>
+                        <input id="login-code" type="text" required placeholder="e.g. TLV-LV1-XXXXX"
+                          class="w-full px-4 py-3 rounded-xl border border-taupe/30 bg-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-burnt" />
+                      </div>
+                      <button type="submit" class="w-full py-3 rounded-xl bg-burnt hover:bg-burnt-dark text-white font-semibold text-sm shadow-md transition">Sign In to Portal</button>
+                    </form>
+
+                    <div class="mt-5 pt-4 border-t border-taupe/15">
+                      <p class="text-[11px] font-semibold text-taupe uppercase tracking-wider mb-2">Demo Quick-Fill</p>
+                      <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-qfill="TLV-LV1-K9M4P" class="px-3 py-2 rounded-xl bg-parchment hover:bg-taupe/20 text-left border border-taupe/20 transition">
+                          <span class="block text-[10px] font-bold text-taupe uppercase">Level 1 Student</span>
+                          <span class="block font-mono text-[11px] font-semibold text-espresso">TLV-LV1-K9M4P</span>
+                        </button>
+                        <button type="button" data-qfill="TLV-LV2-R7X2N" class="px-3 py-2 rounded-xl bg-parchment hover:bg-taupe/20 text-left border border-taupe/20 transition">
+                          <span class="block text-[10px] font-bold text-taupe uppercase">Level 2 Student</span>
+                          <span class="block font-mono text-[11px] font-semibold text-espresso">TLV-LV2-R7X2N</span>
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <h2 class="font-serif text-xl font-bold text-espresso">New Student Registration</h2>
+                    <p class="text-xs text-charcoal/70 mt-1 mb-4">We’ll generate a unique unpredictable code and log you straight in.</p>
+                    <form id="form-register" class="space-y-3">
+                      <div>
+                        <label class="block text-xs font-semibold text-espresso mb-1">Full Name *</label>
+                        <input id="reg-name" type="text" required placeholder="e.g. Adewale Grace" class="w-full px-3.5 py-2.5 rounded-xl border border-taupe/30 bg-white text-sm" />
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs font-semibold text-espresso mb-1">Phone *</label>
+                          <input id="reg-phone" type="tel" required placeholder="+234 80..." class="w-full px-3.5 py-2.5 rounded-xl border border-taupe/30 bg-white text-sm" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-espresso mb-1">Parent WhatsApp *</label>
+                          <input id="reg-parent" type="tel" required placeholder="+234 80..." class="w-full px-3.5 py-2.5 rounded-xl border border-taupe/30 bg-white text-sm" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-espresso mb-1">Starting Level *</label>
+                        <select id="reg-level" class="w-full px-3.5 py-2.5 rounded-xl border border-taupe/30 bg-white text-sm">
+                          <option value="Level 1">Level 1: Violin Appreciation</option>
+                          <option value="Level 2">Level 2: The Practice of Violin</option>
+                          <option value="Level 3">Level 3: Violin Demonstration</option>
+                        </select>
+                      </div>
+                      <button type="submit" class="w-full py-3 rounded-xl bg-burnt hover:bg-burnt-dark text-white font-semibold text-sm shadow-md transition mt-2">Register &amp; Open Dashboard</button>
+                    </form>
+                  `}
+                </div>
+              </div>
+            </main>
+
+            <footer class="relative z-10 py-4 text-center text-[11px] ${hasHeroBg ? 'text-cream/90 drop-shadow' : 'text-espresso/75'}">
+              © 2026–2027 School of The Lord’s Violinists (School of TLV)
+            </footer>
+          </div>
+        `;
+      }
+
+      function bindLanding() {
+        document.querySelectorAll('[data-ltab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.landingTab = btn.dataset.ltab;
+            render();
+          });
+        });
+
+        document.querySelectorAll('[data-qfill]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const inp = document.getElementById('login-code');
+            if (inp) inp.value = btn.dataset.qfill;
+          });
+        });
+
+        const loginForm = document.getElementById('form-login');
+        if (loginForm) {
+          loginForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const raw = document.getElementById('login-code').value.trim();
+            if (raw === ADMIN_CODE) {
+              state.view = 'admin';
+              state.adminTab = 'roster';
+              render();
+              return;
+            }
+            const upper = raw.toUpperCase();
+            const match = db.students.find(s => s.code.toUpperCase() === upper);
+            if (!match) {
+              toast('Access code not found.', 'error');
+              return;
+            }
+            state.currentCode = match.code;
+            state.view = 'student';
+            state.studentTab = 'overview';
+            state.quizActive = false;
+            state.quizLastScore = null;
+            render();
+          });
+        }
+
+        const regForm = document.getElementById('form-register');
+        if (regForm) {
+          regForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const level = document.getElementById('reg-level').value;
+            const code = generateCode(level);
+            const newStudent = {
+              code,
+              fullName: document.getElementById('reg-name').value.trim(),
+              phone: document.getElementById('reg-phone').value.trim(),
+              parentPhone: document.getElementById('reg-parent').value.trim(),
+              level,
+              cohort: '2027',
+              quizAvg: 0,
+              videoAvg: 0,
+              attendanceAvg: 0,
+              assignedMentorCode: '',
+              dateIssued: new Date().toISOString().split('T')[0],
+              completionTarget: 'March 31, 2027',
+              certificateStatus: 'Enrollment Validated'
+            };
+            db.students.push(newStudent);
+            persist();
+            state.currentCode = code;
+            state.view = 'student';
+            state.studentTab = 'overview';
+            toast(`Welcome! Your access code is ${code}`);
+            render();
+          });
+        }
+      }
+
+      // --- 2. STUDENT DASHBOARD ---
+      function renderStudent(s) {
+        const overall = calcOverall(s);
+        const passed = overall >= 70;
+        const isSenior = s.level === 'Level 2' || s.level === 'Level 3';
+        const mentor = s.assignedMentorCode ? db.students.find(x => x.code === s.assignedMentorCode) : null;
+        const mentees = isSenior ? db.students.filter(x => x.level === 'Level 1' && x.assignedMentorCode === s.code) : [];
+        const quizList = getCumulativeQuizzes(s.level);
+        const visibleNews = db.news.filter(n => n.target === 'All' || n.target === s.level);
+
+        const tabs = [
+          { id: 'overview', label: 'Overview' },
+          { id: 'quiz', label: 'Quiz' },
+          { id: 'certificate', label: 'Certificate' },
+          { id: 'news', label: 'News' }
+        ];
+
+        return `
+          <div class="min-h-screen flex flex-col bg-parchment pb-10">
+            <header class="bg-espresso text-cream px-4 py-3.5 sticky top-0 z-30 shadow-md no-print">
+              <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  ${renderEmblem('w-9 h-9', 'w-5 h-5 text-white')}
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-serif text-lg font-bold">${esc(s.fullName)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-burnt text-white text-[10px] font-bold uppercase">${esc(s.level)}</span>
+                    </div>
+                    <p class="text-[11px] text-cream/80 font-mono">Code: ${esc(s.code)} • School of TLV</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${tabs.map(t => `
+                    <button data-stab="${t.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${state.studentTab === t.id ? 'bg-burnt text-white' : 'bg-white/10 text-cream/85 hover:bg-white/20'}">${t.label}</button>
+                  `).join('')}
+                  <button id="btn-logout" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold ml-1">Logout</button>
+                </div>
+              </div>
+            </header>
+
+            <main class="max-w-5xl w-full mx-auto px-4 pt-5 flex-1">
+              ${state.studentTab === 'overview' ? `
+                <!-- Student Welcome Banner with subtle violin watermark -->
+                <div class="relative overflow-hidden bg-espresso text-cream rounded-2xl p-5 mb-4 shadow-sm flex items-center justify-between gap-4">
+                  <div class="relative z-10">
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-cream/75 font-semibold">School of The Lord’s Violinists</p>
+                    <h2 class="font-serif text-xl sm:text-2xl font-bold mt-0.5">${esc(levelTitle(s.level))}</h2>
+                    <p class="text-xs text-cream/80 mt-1">${esc(db.settings.tagline || 'Musicianship • Discipline • Mentorship')}</p>
+                  </div>
+                  <div class="hidden sm:block opacity-20 text-cream shrink-0">
+                    ${violinIconSVG('w-16 h-16')}
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                  <div class="md:col-span-7 bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                      <div>
+                        <p class="text-[11px] uppercase tracking-wider font-semibold text-taupe">Weighted Score Card</p>
+                        <h2 class="font-serif text-2xl font-bold text-espresso">${overall}% Overall</h2>
+                      </div>
+                      <span class="px-3 py-1 rounded-full text-xs font-bold ${passed ? 'bg-emerald-100 text-emerald-800' : 'bg-burnt/15 text-burnt-dark'}">
+                        ${passed ? 'On Track' : 'Needs Review'}
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                      <div class="bg-white rounded-xl p-3 border border-taupe/15">
+                        <p class="text-[10px] font-semibold text-taupe uppercase">Quiz Avg (40%)</p>
+                        <p class="text-xl font-bold text-espresso mt-1">${Number(s.quizAvg) || 0}%</p>
+                      </div>
+                      <div class="bg-white rounded-xl p-3 border border-taupe/15">
+                        <p class="text-[10px] font-semibold text-taupe uppercase">Video Clips (30%)</p>
+                        <p class="text-xl font-bold text-espresso mt-1">${Number(s.videoAvg) || 0}%</p>
+                      </div>
+                      <div class="bg-white rounded-xl p-3 border border-taupe/15">
+                        <p class="text-[10px] font-semibold text-taupe uppercase">Attendance (30%)</p>
+                        <p class="text-xl font-bold text-espresso mt-1">${Number(s.attendanceAvg) || 0}%</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="md:col-span-5 bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                    <p class="text-[11px] uppercase tracking-wider font-semibold text-burnt">${isSenior ? 'Assigned Level 1 Mentees' : 'Assigned Student Teacher'}</p>
+                    ${isSenior ? (
+                      mentees.length
+                        ? `<div class="mt-3 space-y-2">
+                            ${mentees.map(m => `
+                              <div class="p-3 rounded-xl bg-white border border-taupe/15">
+                                <p class="font-bold text-sm text-espresso">${esc(m.fullName)}</p>
+                                <p class="text-xs text-taupe font-mono">${esc(m.code)} • ${esc(m.phone)}</p>
+                              </div>
+                            `).join('')}
+                           </div>`
+                        : `<p class="text-sm text-taupe mt-3">No mentees assigned yet.</p>`
+                    ) : (
+                      mentor
+                        ? `<div class="mt-3 p-3.5 rounded-xl bg-white border border-taupe/15">
+                            <p class="font-serif text-lg font-bold text-espresso">${esc(mentor.fullName)}</p>
+                            <p class="text-xs text-taupe font-mono mt-0.5">${esc(mentor.code)}</p>
+                            <p class="text-xs text-charcoal mt-1">WhatsApp: <strong>${esc(mentor.phone)}</strong></p>
+                           </div>`
+                        : `<p class="text-sm text-taupe mt-3">Pending mentor assignment by ${esc(db.settings.directorName || 'Bro. Michael')}.</p>`
+                    )}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${state.studentTab === 'quiz' ? `
+                <div class="bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span class="px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt-dark text-[11px] font-semibold">Cumulative • ${quizList.length} Question(s)</span>
+                      <h2 class="font-serif text-xl font-bold text-espresso mt-1">${esc(levelTitle(s.level))} Quiz</h2>
+                    </div>
+                    ${!state.quizActive ? `<button id="btn-start-quiz" class="px-4 py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white text-xs font-semibold shadow-sm">${state.quizLastScore !== null ? 'Retake Quiz' : 'Start Quiz'}</button>` : ''}
+                  </div>
+
+                  ${state.quizLastScore !== null && !state.quizActive ? `
+                    <div class="mt-4 p-4 rounded-xl border ${state.quizLastScore >= 70 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-burnt/10 border-burnt/30 text-espresso'}">
+                      <p class="font-bold text-sm">Latest Score: ${state.quizLastScore}% — ${state.quizLastScore >= 70 ? 'Passed!' : 'Retake Recommended (70% pass mark)'}</p>
+                    </div>
+                  ` : ''}
+
+                  ${state.quizActive ? `
+                    <form id="form-quiz" class="mt-5 space-y-4">
+                      ${quizList.map((item, i) => `
+                        <div class="p-4 rounded-xl bg-white border border-taupe/15">
+                          <div class="flex items-center justify-between gap-2 mb-2">
+                            <p class="text-sm font-semibold text-espresso">${i + 1}. ${esc(item.q)}</p>
+                            <span class="px-2 py-0.5 rounded-full bg-parchment text-taupe text-[10px] font-bold uppercase shrink-0">${esc(item.level)}</span>
+                          </div>
+                          <div class="space-y-1.5">
+                            ${item.opts.map((opt, oi) => `
+                              <label class="flex items-start gap-2 p-2 rounded-lg border border-taupe/15 hover:bg-parchment/60 cursor-pointer text-xs">
+                                <input type="radio" name="q_${i}" value="${oi}" required class="mt-0.5 accent-burnt" />
+                                <span>${esc(opt)}</span>
+                              </label>
+                            `).join('')}
+                          </div>
+                        </div>
+                      `).join('')}
+                      <div class="flex gap-2">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-espresso text-cream text-sm font-semibold hover:bg-charcoal">Submit &amp; Auto-Grade</button>
+                        <button type="button" id="btn-cancel-quiz" class="px-4 py-2.5 rounded-xl bg-parchment text-espresso text-sm font-semibold">Cancel</button>
+                      </div>
+                    </form>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              ${state.studentTab === 'certificate' ? renderCertificateHTML(s) : ''}
+
+              ${state.studentTab === 'news' ? `
+                <div class="space-y-3">
+                  <h2 class="font-serif text-2xl font-bold text-espresso">News &amp; Updates</h2>
+                  ${visibleNews.length ? visibleNews.map(n => `
+                    <article class="bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                      <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full bg-burnt/15 text-burnt-dark text-[11px] font-semibold">${esc(n.category)}</span>
+                        <span class="text-[11px] text-taupe">${esc(n.date)}</span>
+                      </div>
+                      <h3 class="font-serif text-lg font-bold text-espresso">${esc(n.title)}</h3>
+                      <p class="text-sm text-charcoal/85 mt-1.5 leading-relaxed">${esc(n.body)}</p>
+                    </article>
+                  `).join('') : `<p class="text-sm text-taupe">No updates posted yet.</p>`}
+                </div>
+              ` : ''}
+            </main>
+          </div>
+        `;
+      }
+
+      function bindStudent(s) {
+        document.getElementById('btn-logout')?.addEventListener('click', () => {
+          state.view = 'landing';
+          state.currentCode = null;
+          render();
+        });
+        document.querySelectorAll('[data-stab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.studentTab = btn.dataset.stab;
+            render();
+          });
+        });
+        document.getElementById('btn-print-cert')?.addEventListener('click', () => window.print());
+        document.getElementById('btn-start-quiz')?.addEventListener('click', () => {
+          state.quizActive = true;
+          render();
+        });
+        document.getElementById('btn-cancel-quiz')?.addEventListener('click', () => {
+          state.quizActive = false;
+          render();
+        });
+        document.getElementById('form-quiz')?.addEventListener('submit', e => {
+          e.preventDefault();
+          const quizList = getCumulativeQuizzes(s.level);
+          let correct = 0;
+          quizList.forEach((item, i) => {
+            const picked = document.querySelector(`input[name="q_${i}"]:checked`);
+            if (picked && Number(picked.value) === Number(item.ans)) correct++;
+          });
+          const score = quizList.length ? Math.round((correct / quizList.length) * 100) : 0;
+          s.quizAvg = score;
+          persist();
+          state.quizLastScore = score;
+          state.quizActive = false;
+          toast(`Quiz graded: ${score}%!`, score >= 70 ? 'success' : 'info');
+          render();
+        });
+      }
+
+      // --- 3. DIRECTOR / ADMIN COMMAND CENTER ---
+      function renderAdmin() {
+        const total = db.students.length;
+        const cL1 = db.students.filter(s => s.level === 'Level 1').length;
+        const cL2 = db.students.filter(s => s.level === 'Level 2').length;
+        const cL3 = db.students.filter(s => s.level === 'Level 3').length;
+        const filtered = state.adminFilter === 'ALL' ? db.students : db.students.filter(s => s.level === state.adminFilter);
+        const certStudent = state.certPreviewCode ? db.students.find(s => s.code === state.certPreviewCode) : null;
+
+        return `
+          <div class="min-h-screen flex flex-col bg-parchment pb-10">
+            <header class="bg-espresso text-cream px-4 py-3.5 sticky top-0 z-30 shadow-md no-print">
+              <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  ${renderEmblem('w-9 h-9', 'w-5 h-5 text-white')}
+                  <div>
+                    <p class="font-serif text-lg font-bold">Director Command Center</p>
+                    <p class="text-[11px] text-cream/80">School of The Lord’s Violinists (School of TLV)</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button data-atab="roster" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${state.adminTab === 'roster' ? 'bg-burnt text-white' : 'bg-white/10 text-cream/85 hover:bg-white/20'}">Roster</button>
+                  <button data-atab="news" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${state.adminTab === 'news' ? 'bg-burnt text-white' : 'bg-white/10 text-cream/85 hover:bg-white/20'}">Announcements</button>
+                  <button data-atab="quizzes" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${state.adminTab === 'quizzes' ? 'bg-burnt text-white' : 'bg-white/10 text-cream/85 hover:bg-white/20'}">Quizzes</button>
+                  <button data-atab="appearance" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${state.adminTab === 'appearance' ? 'bg-burnt text-white' : 'bg-white/10 text-cream/85 hover:bg-white/20'}">Appearance</button>
+                  <button id="btn-admin-exit" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold ml-1">Exit</button>
+                </div>
+              </div>
+            </header>
+
+            <main class="max-w-6xl w-full mx-auto px-4 pt-5 flex-1">
+              <!-- KPI Row -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5 no-print">
+                <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                  <p class="text-[11px] font-semibold text-taupe uppercase">Total Students</p>
+                  <p class="text-2xl font-bold text-espresso mt-1">${total}</p>
+                </div>
+                <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                  <p class="text-[11px] font-semibold text-taupe uppercase">Level 1</p>
+                  <p class="text-2xl font-bold text-espresso mt-1">${cL1}</p>
+                </div>
+                <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                  <p class="text-[11px] font-semibold text-taupe uppercase">Level 2</p>
+                  <p class="text-2xl font-bold text-espresso mt-1">${cL2}</p>
+                </div>
+                <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                  <p class="text-[11px] font-semibold text-taupe uppercase">Level 3</p>
+                  <p class="text-2xl font-bold text-espresso mt-1">${cL3}</p>
+                </div>
+              </div>
+
+              ${state.adminTab === 'roster' ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3 no-print">
+                  <div class="flex gap-1 bg-cream p-1 rounded-xl border border-taupe/20">
+                    ${['ALL', 'Level 1', 'Level 2', 'Level 3'].map(f => `
+                      <button data-af="${f}" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.adminFilter === f ? 'bg-espresso text-cream' : 'text-espresso/75 hover:bg-parchment'}">${f}</button>
+                    `).join('')}
+                  </div>
+                  <button id="btn-export-csv" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm">Export CSV</button>
+                </div>
+
+                <div class="bg-cream rounded-2xl border border-taupe/20 shadow-sm overflow-x-auto no-print">
+                  <table class="w-full text-left text-xs min-w-[760px]">
+                    <thead class="bg-espresso/5 text-espresso uppercase text-[10px] tracking-wider border-b border-taupe/20">
+                      <tr>
+                        <th class="p-3">Student &amp; Code</th>
+                        <th class="p-3">Level</th>
+                        <th class="p-3">Overall</th>
+                        <th class="p-3">Mentor</th>
+                        <th class="p-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-taupe/15">
+                      ${filtered.map(s => {
+                        const m = s.assignedMentorCode ? db.students.find(x => x.code === s.assignedMentorCode) : null;
+                        return `
+                          <tr class="hover:bg-parchment/40">
+                            <td class="p-3">
+                              <p class="font-bold text-espresso">${esc(s.fullName)}</p>
+                              <p class="font-mono text-[11px] text-taupe">${esc(s.code)}</p>
+                            </td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-parchment text-espresso font-semibold">${esc(s.level)}</span></td>
+                            <td class="p-3">
+                              <span class="font-bold text-espresso">${calcOverall(s)}%</span>
+                              <span class="text-[10px] text-taupe ml-1">(Q:${s.quizAvg} V:${s.videoAvg} A:${s.attendanceAvg})</span>
+                            </td>
+                            <td class="p-3 text-charcoal/80">${m ? esc(m.fullName) : '—'}</td>
+                            <td class="p-3 text-right whitespace-nowrap space-x-1">
+                              <button data-edit="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg bg-espresso/10 hover:bg-espresso/20 text-espresso font-semibold">Edit</button>
+                              <button data-cert="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg bg-burnt/15 hover:bg-burnt/25 text-burnt-dark font-semibold">Certificate</button>
+                              ${s.level !== 'Level 3' ? `<button data-promote="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg bg-burnt hover:bg-burnt-dark text-white font-semibold">Promote</button>` : ''}
+                              <button data-del="${esc(s.code)}" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold">Delete</button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+
+                ${certStudent ? `
+                  <div class="mt-6">
+                    <div class="flex justify-end mb-2 no-print">
+                      <button id="btn-close-cert" class="text-xs font-semibold text-taupe hover:text-espresso">Close Certificate ✕</button>
+                    </div>
+                    ${renderCertificateHTML(certStudent)}
+                  </div>
+                ` : ''}
+              ` : ''}
+
+              ${state.adminTab === 'news' ? `
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                  <div class="md:col-span-5 bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm h-fit">
+                    <h2 class="font-serif text-lg font-bold text-espresso mb-3">Post Announcement</h2>
+                    <form id="form-news" class="space-y-3">
+                      <input id="n-title" type="text" required placeholder="Headline *" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-sm" />
+                      <div class="grid grid-cols-2 gap-2">
+                        <select id="n-cat" class="px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs">
+                          <option>Announcement</option>
+                          <option>Practical</option>
+                          <option>Exam</option>
+                          <option>Level 1</option>
+                          <option>Level 2</option>
+                        </select>
+                        <select id="n-target" class="px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs">
+                          <option value="All">All Students</option>
+                          <option value="Level 1">Level 1 Only</option>
+                          <option value="Level 2">Level 2 Only</option>
+                          <option value="Level 3">Level 3 Only</option>
+                        </select>
+                      </div>
+                      <textarea id="n-body" rows="3" required placeholder="Message details *" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-sm"></textarea>
+                      <button type="submit" class="w-full py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white text-sm font-semibold">Publish</button>
+                    </form>
+                  </div>
+                  <div class="md:col-span-7 space-y-3">
+                    ${db.news.map(n => `
+                      <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <span class="px-2 py-0.5 rounded-full bg-burnt/15 text-burnt-dark text-[10px] font-bold">${esc(n.category)} • ${esc(n.target)}</span>
+                            <h3 class="font-serif text-base font-bold text-espresso mt-1">${esc(n.title)}</h3>
+                          </div>
+                          <button data-del-news="${esc(n.id)}" class="text-xs text-red-600 hover:underline font-semibold">Delete</button>
+                        </div>
+                        <p class="text-xs text-charcoal/80 mt-1.5">${esc(n.body)}</p>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${state.adminTab === 'quizzes' ? `
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                  <div class="md:col-span-5 bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm h-fit">
+                    <h2 class="font-serif text-lg font-bold text-espresso mb-3">Add Quiz Question</h2>
+                    <form id="form-add-q" class="space-y-2.5">
+                      <select id="aq-lvl" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs">
+                        <option>Level 1</option>
+                        <option>Level 2</option>
+                        <option>Level 3</option>
+                      </select>
+                      <textarea id="aq-q" rows="2" required placeholder="Question text *" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-sm"></textarea>
+                      <input id="aq-o0" type="text" required placeholder="Option A" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                      <input id="aq-o1" type="text" required placeholder="Option B" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                      <input id="aq-o2" type="text" required placeholder="Option C" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                      <input id="aq-o3" type="text" required placeholder="Option D" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                      <select id="aq-ans" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs">
+                        <option value="0">Correct: Option A</option>
+                        <option value="1">Correct: Option B</option>
+                        <option value="2">Correct: Option C</option>
+                        <option value="3">Correct: Option D</option>
+                      </select>
+                      <button type="submit" class="w-full py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white text-sm font-semibold">Add Question</button>
+                    </form>
+                  </div>
+                  <div class="md:col-span-7 space-y-2.5">
+                    ${db.quizzes.map(item => `
+                      <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                        <div class="flex items-start justify-between gap-2">
+                          <span class="px-2 py-0.5 rounded-full bg-espresso/10 text-espresso text-[10px] font-bold uppercase">${esc(item.level)}</span>
+                          <button data-del-q="${esc(item.id)}" class="text-xs text-red-600 hover:underline font-semibold">Delete</button>
+                        </div>
+                        <p class="text-sm font-semibold text-espresso mt-1">${esc(item.q)}</p>
+                        <ul class="mt-1.5 space-y-0.5 text-xs text-charcoal/80">
+                          ${item.opts.map((o, i) => `<li class="${i === Number(item.ans) ? 'font-bold text-emerald-700' : ''}">${['A','B','C','D'][i]}. ${esc(o)}</li>`).join('')}
+                        </ul>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${state.adminTab === 'appearance' ? renderAppearanceTab() : ''}
+            </main>
+          </div>
+        `;
+      }
+
+      // --- Director Site Appearance & Preferences Panel ---
+      function renderAppearanceTab() {
+        const st = db.settings;
+        const overlayPct = Math.max(0, Math.min(100, Number(st.heroOverlay ?? 72)));
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Controls -->
+            <div class="lg:col-span-7 space-y-5">
+              <!-- Quick Theme Presets -->
+              <div class="bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 class="font-serif text-lg font-bold text-espresso">Theme Presets</h2>
+                    <p class="text-xs text-taupe">Apply a curated conservatory palette in one click.</p>
+                  </div>
+                  <button type="button" id="btn-reset-theme" class="px-3 py-1.5 rounded-xl bg-parchment hover:bg-taupe/20 text-espresso text-xs font-semibold border border-taupe/20">Reset to Default</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  ${THEME_PRESETS.map(p => `
+                    <button type="button" data-preset="${p.id}" class="p-2.5 rounded-xl bg-white border border-taupe/20 hover:border-burnt text-left transition shadow-sm">
+                      <div class="flex gap-1 mb-2">
+                        <span class="w-4 h-4 rounded-full border border-black/10" style="background:${p.primaryDark}"></span>
+                        <span class="w-4 h-4 rounded-full border border-black/10" style="background:${p.accent}"></span>
+                        <span class="w-4 h-4 rounded-full border border-black/10" style="background:${p.secondary}"></span>
+                        <span class="w-4 h-4 rounded-full border border-black/10" style="background:${p.pageBg}"></span>
+                      </div>
+                      <p class="text-[11px] font-bold text-espresso leading-tight">${esc(p.name)}</p>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Custom Colors -->
+              <div class="bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm">
+                <h2 class="font-serif text-lg font-bold text-espresso mb-1">Brand Colors</h2>
+                <p class="text-xs text-taupe mb-4">Changes apply live across the Landing page, Dashboards, and Certificate.</p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                  <label class="space-y-1.5">
+                    <span class="block font-semibold text-espresso">Primary Dark</span>
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-taupe/20">
+                      <input type="color" id="set-primary" value="${esc(st.primaryDark)}" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                      <span class="font-mono text-[11px] text-taupe uppercase">${esc(st.primaryDark)}</span>
+                    </div>
+                  </label>
+                  <label class="space-y-1.5">
+                    <span class="block font-semibold text-espresso">Accent / Highlight</span>
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-taupe/20">
+                      <input type="color" id="set-accent" value="${esc(st.accent)}" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                      <span class="font-mono text-[11px] text-taupe uppercase">${esc(st.accent)}</span>
+                    </div>
+                  </label>
+                  <label class="space-y-1.5">
+                    <span class="block font-semibold text-espresso">Secondary / Muted</span>
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-taupe/20">
+                      <input type="color" id="set-secondary" value="${esc(st.secondary)}" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                      <span class="font-mono text-[11px] text-taupe uppercase">${esc(st.secondary)}</span>
+                    </div>
+                  </label>
+                  <label class="space-y-1.5">
+                    <span class="block font-semibold text-espresso">Page Background</span>
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-taupe/20">
+                      <input type="color" id="set-pagebg" value="${esc(st.pageBg)}" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                      <span class="font-mono text-[11px] text-taupe uppercase">${esc(st.pageBg)}</span>
+                    </div>
+                  </label>
+                  <label class="space-y-1.5">
+                    <span class="block font-semibold text-espresso">Card Surface</span>
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-taupe/20">
+                      <input type="color" id="set-cardbg" value="${esc(st.cardBg)}" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent" />
+                      <span class="font-mono text-[11px] text-taupe uppercase">${esc(st.cardBg)}</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Images & Branding Copy -->
+              <div class="bg-cream rounded-2xl p-5 border border-taupe/20 shadow-sm space-y-4">
+                <div>
+                  <h2 class="font-serif text-lg font-bold text-espresso">Images &amp; Branding</h2>
+                  <p class="text-xs text-taupe">Upload custom images from your device or paste a direct image URL.</p>
+                </div>
+
+                <!-- Logo / Emblem -->
+                <div class="p-3.5 rounded-xl bg-white border border-taupe/20 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-espresso">Logo / Emblem</span>
+                    ${st.logoUrl ? `<button type="button" data-clear-img="logoUrl" class="text-[11px] font-semibold text-red-600 hover:underline">Remove</button>` : ''}
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="set-logo-url" value="${esc(st.logoUrl.startsWith('data:') ? '' : st.logoUrl)}" placeholder="Paste image URL (https://...)" class="flex-1 px-3 py-2 rounded-xl border border-taupe/30 text-xs" />
+                    <label class="px-3 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold cursor-pointer text-center hover:bg-charcoal">
+                      Upload File
+                      <input type="file" accept="image/*" id="file-logo" class="hidden" />
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Landing Hero Background -->
+                <div class="p-3.5 rounded-xl bg-white border border-taupe/20 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-espresso">Landing Hero Background / Banner</span>
+                    ${st.heroBgUrl ? `<button type="button" data-clear-img="heroBgUrl" class="text-[11px] font-semibold text-red-600 hover:underline">Remove</button>` : ''}
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="set-hero-url" value="${esc(st.heroBgUrl.startsWith('data:') ? '' : st.heroBgUrl)}" placeholder="Paste image URL (https://...)" class="flex-1 px-3 py-2 rounded-xl border border-taupe/30 text-xs" />
+                    <label class="px-3 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold cursor-pointer text-center hover:bg-charcoal">
+                      Upload File
+                      <input type="file" accept="image/*" id="file-hero" class="hidden" />
+                    </label>
+                  </div>
+                  <div class="pt-1 flex items-center gap-3">
+                    <span class="text-[11px] text-taupe font-semibold shrink-0">Overlay Darkness: ${overlayPct}%</span>
+                    <input type="range" id="set-hero-overlay" min="15" max="95" value="${overlayPct}" class="flex-1 accent-burnt" />
+                  </div>
+                </div>
+
+                <!-- Certificate Artwork -->
+                <div class="p-3.5 rounded-xl bg-white border border-taupe/20 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-espresso">Certificate Feature Image / Artwork</span>
+                    ${st.certImageUrl ? `<button type="button" data-clear-img="certImageUrl" class="text-[11px] font-semibold text-red-600 hover:underline">Remove</button>` : ''}
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="set-cert-url" value="${esc(st.certImageUrl.startsWith('data:') ? '' : st.certImageUrl)}" placeholder="Paste image URL (https://...)" class="flex-1 px-3 py-2 rounded-xl border border-taupe/30 text-xs" />
+                    <label class="px-3 py-2 rounded-xl bg-espresso text-cream text-xs font-semibold cursor-pointer text-center hover:bg-charcoal">
+                      Upload File
+                      <input type="file" accept="image/*" id="file-cert" class="hidden" />
+                    </label>
+                  </div>
+                  <p class="text-[10px] text-taupe">Leave empty to use the built-in illustrated violin &amp; bow artwork.</p>
+                </div>
+
+                <!-- Branding Copy -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label class="block text-xs font-semibold text-espresso mb-1">Director Signature Name</label>
+                    <input type="text" id="set-director-name" value="${esc(st.directorName)}" placeholder="e.g. Bro. Michael" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-espresso mb-1">Site Tagline</label>
+                    <input type="text" id="set-tagline" value="${esc(st.tagline)}" placeholder="Musicianship • Discipline • Mentorship" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white text-xs" />
+                  </div>
+                </div>
+
+                <button type="button" id="btn-save-appearance" class="w-full py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white text-sm font-semibold shadow-sm transition">Save Branding &amp; Text</button>
+              </div>
+            </div>
+
+            <!-- Right Live Mini-Preview -->
+            <div class="lg:col-span-5">
+              <div class="sticky top-20 space-y-4">
+                <div class="bg-cream rounded-2xl p-4 border border-taupe/20 shadow-sm">
+                  <p class="text-[11px] font-bold text-taupe uppercase tracking-wider mb-3">Live Mini-Preview</p>
+                  <div class="rounded-xl overflow-hidden border border-taupe/25 shadow-md">
+                    <!-- Mini Hero -->
+                    <div class="relative p-5 text-center text-cream bg-espresso overflow-hidden"
+                         style="${st.heroBgUrl ? `background-image:url('${esc(st.heroBgUrl)}'); background-size:cover; background-position:center;` : ''}">
+                      <div class="absolute inset-0 bg-espresso" style="opacity:${st.heroBgUrl ? overlayOpacity : 1}"></div>
+                      <div class="relative z-10">
+                        <div class="flex justify-center mb-2">${renderEmblem('w-11 h-11', 'w-7 h-7 text-white')}</div>
+                        <p class="font-serif text-base font-bold leading-tight">School of The Lord’s Violinists</p>
+                        <p class="text-[10px] text-cream/85 mt-1">${esc(st.tagline)}</p>
+                      </div>
+                    </div>
+                    <!-- Mini Card -->
+                    <div class="p-4 bg-parchment">
+                      <div class="bg-cream rounded-xl p-3 border border-taupe/20 shadow-sm">
+                        <p class="text-[10px] font-semibold text-taupe uppercase">Sample Card</p>
+                        <p class="font-serif text-sm font-bold text-espresso mt-0.5">Student Portal Preview</p>
+                        <div class="mt-2.5 flex items-center justify-between">
+                          <span class="px-2 py-0.5 rounded-full bg-burnt/15 text-burnt-dark text-[10px] font-bold">Level 1</span>
+                          <span class="px-3 py-1 rounded-lg bg-burnt text-white text-[10px] font-semibold">Sign In</span>
+                        </div>
+                      </div>
+                    </div>
+                    <!-- Mini Cert Footer -->
+                    <div class="bg-taupe text-cream p-3 flex items-center justify-between gap-2 text-[10px]">
+                      <div>
+                        <p class="font-bold">Director Signature</p>
+                        <p class="font-serif italic">${esc(st.directorName)}</p>
+                      </div>
+                      ${st.certImageUrl
+                        ? `<img src="${esc(st.certImageUrl)}" alt="Cert preview" class="w-10 h-10 rounded-lg object-cover border border-cream/40" />`
+                        : `<div class="w-9 h-9 text-cream opacity-90">${violinIconSVG('w-full h-full')}</div>`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindImageFileInput(inputId, settingKey) {
+        document.getElementById(inputId)?.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (file.size > 1.8 * 1024 * 1024) {
+            toast('Image is large (>1.8MB). It may not persist in local storage.', 'info');
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            db.settings[settingKey] = reader.result;
+            persist();
+            toast('Image uploaded!');
+            render();
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function bindAdmin() {
+        document.getElementById('btn-admin-exit')?.addEventListener('click', () => {
+          state.view = 'landing';
+          state.certPreviewCode = null;
+          render();
+        });
+        document.querySelectorAll('[data-atab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.adminTab = btn.dataset.atab;
+            render();
+          });
+        });
+        document.querySelectorAll('[data-af]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.adminFilter = btn.dataset.af;
+            render();
+          });
+        });
+        document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+          const headers = ['Code','Full Name','Level','Cohort','Phone','Parent WhatsApp','Quiz %','Video %','Attendance %','Overall %','Certificate Status','Date Issued','Completion Target'];
+          const rows = db.students.map(s => [
+            s.code, `"${(s.fullName||'').replace(/"/g,'""')}"`, s.level, s.cohort, `"${s.phone}"`, `"${s.parentPhone}"`,
+            s.quizAvg, s.videoAvg, s.attendanceAvg, calcOverall(s), `"${s.certificateStatus||''}"`, s.dateIssued, `"${s.completionTarget||''}"`
+          ].join(','));
+          const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'School_of_TLV_Roster.csv';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          toast('CSV exported!');
+        });
+
+        document.querySelectorAll('[data-cert]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.certPreviewCode = btn.dataset.cert;
+            render();
+          });
+        });
+        document.getElementById('btn-close-cert')?.addEventListener('click', () => {
+          state.certPreviewCode = null;
+          render();
+        });
+        document.getElementById('btn-print-cert')?.addEventListener('click', () => window.print());
+
+        document.querySelectorAll('[data-promote]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const s = db.students.find(x => x.code === btn.dataset.promote);
+            if (!s) return;
+            s.level = s.level === 'Level 1' ? 'Level 2' : 'Level 3';
+            s.assignedMentorCode = '';
+            persist();
+            toast(`${s.fullName} promoted to ${s.level}!`);
+            render();
+          });
+        });
+
+        document.querySelectorAll('[data-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = db.students.findIndex(x => x.code === btn.dataset.del);
+            if (idx === -1) return;
+            const name = db.students[idx].fullName;
+            db.students.splice(idx, 1);
+            persist();
+            toast(`Deleted ${name}`, 'info');
+            render();
+          });
+        });
+
+        document.querySelectorAll('[data-edit]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const s = db.students.find(x => x.code === btn.dataset.edit);
+            if (!s) return;
+            const mentors = db.students.filter(x => (x.level === 'Level 2' || x.level === 'Level 3') && x.code !== s.code);
+            openModal(`
+              <div class="bg-cream rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-taupe/20">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-serif text-xl font-bold text-espresso">Edit Student Profile</h3>
+                  <button type="button" id="m-close" class="text-taupe hover:text-espresso font-bold">✕</button>
+                </div>
+                <form id="m-form" class="space-y-3 text-xs">
+                  <div>
+                    <label class="block font-semibold text-espresso mb-1">Full Name</label>
+                    <input id="m-name" type="text" value="${esc(s.fullName)}" required class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Phone</label>
+                      <input id="m-phone" type="text" value="${esc(s.phone)}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Parent WhatsApp</label>
+                      <input id="m-parent" type="text" value="${esc(s.parentPhone)}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Level</label>
+                      <select id="m-level" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white">
+                        <option ${s.level === 'Level 1' ? 'selected' : ''}>Level 1</option>
+                        <option ${s.level === 'Level 2' ? 'selected' : ''}>Level 2</option>
+                        <option ${s.level === 'Level 3' ? 'selected' : ''}>Level 3</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Cohort</label>
+                      <input id="m-cohort" type="text" value="${esc(s.cohort)}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-espresso mb-1">Access Code</label>
+                    <div class="flex gap-2">
+                      <input id="m-code" type="text" value="${esc(s.code)}" class="flex-1 px-3 py-2 rounded-xl border border-taupe/30 bg-white font-mono" />
+                      <button type="button" id="m-regen" class="px-3 py-2 rounded-xl bg-burnt/15 hover:bg-burnt/25 text-burnt-dark font-semibold">Regenerate</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Quiz %</label>
+                      <input id="m-quiz" type="number" min="0" max="100" value="${Number(s.quizAvg)||0}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Video %</label>
+                      <input id="m-video" type="number" min="0" max="100" value="${Number(s.videoAvg)||0}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Attend %</label>
+                      <input id="m-att" type="number" min="0" max="100" value="${Number(s.attendanceAvg)||0}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Date Issued</label>
+                      <input id="m-date" type="date" value="${esc(s.dateIssued)}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Completion Target</label>
+                      <input id="m-target" type="text" value="${esc(s.completionTarget)}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Certificate Status</label>
+                      <input id="m-cstatus" type="text" value="${esc(s.certificateStatus || 'Enrollment Validated')}" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-espresso mb-1">Assigned Mentor</label>
+                      <select id="m-mentor" class="w-full px-3 py-2 rounded-xl border border-taupe/30 bg-white">
+                        <option value="">— None —</option>
+                        ${mentors.map(mt => `<option value="${esc(mt.code)}" ${s.assignedMentorCode === mt.code ? 'selected' : ''}>${esc(mt.fullName)}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-burnt hover:bg-burnt-dark text-white font-semibold text-sm">Save Changes</button>
+                    <button type="button" id="m-cancel" class="px-4 py-2.5 rounded-xl bg-parchment text-espresso font-semibold text-sm">Cancel</button>
+                  </div>
+                </form>
+              </div>
+            `);
+            document.getElementById('m-close')?.addEventListener('click', closeModal);
+            document.getElementById('m-cancel')?.addEventListener('click', closeModal);
+            document.getElementById('m-regen')?.addEventListener('click', () => {
+              const lvl = document.getElementById('m-level').value;
+              document.getElementById('m-code').value = generateCode(lvl);
+            });
+            document.getElementById('m-form')?.addEventListener('submit', e => {
+              e.preventDefault();
+              const newCode = document.getElementById('m-code').value.trim().toUpperCase();
+              s.code = newCode || s.code;
+              s.fullName = document.getElementById('m-name').value.trim();
+              s.phone = document.getElementById('m-phone').value.trim();
+              s.parentPhone = document.getElementById('m-parent').value.trim();
+              s.level = document.getElementById('m-level').value;
+              s.cohort = document.getElementById('m-cohort').value.trim();
+              s.quizAvg = Number(document.getElementById('m-quiz').value) || 0;
+              s.videoAvg = Number(document.getElementById('m-video').value) || 0;
+              s.attendanceAvg = Number(document.getElementById('m-att').value) || 0;
+              s.dateIssued = document.getElementById('m-date').value;
+              s.completionTarget = document.getElementById('m-target').value.trim();
+              s.certificateStatus = document.getElementById('m-cstatus').value.trim();
+              s.assignedMentorCode = document.getElementById('m-mentor').value;
+              persist();
+              closeModal();
+              toast(`Updated ${s.fullName}!`);
+              render();
+            });
+          });
+        });
+
+        document.getElementById('form-news')?.addEventListener('submit', e => {
+          e.preventDefault();
+          db.news.unshift({
+            id: `news-${Date.now()}`,
+            title: document.getElementById('n-title').value.trim(),
+            category: document.getElementById('n-cat').value,
+            target: document.getElementById('n-target').value,
+            body: document.getElementById('n-body').value.trim(),
+            date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          });
+          persist();
+          toast('Announcement posted!');
+          render();
+        });
+
+        document.querySelectorAll('[data-del-news]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            db.news = db.news.filter(n => n.id !== btn.dataset.delNews);
+            persist();
+            toast('Announcement deleted.', 'info');
+            render();
+          });
+        });
+
+        document.getElementById('form-add-q')?.addEventListener('submit', e => {
+          e.preventDefault();
+          db.quizzes.push({
+            id: `q-${Date.now()}`,
+            level: document.getElementById('aq-lvl').value,
+            q: document.getElementById('aq-q').value.trim(),
+            opts: [
+              document.getElementById('aq-o0').value.trim(),
+              document.getElementById('aq-o1').value.trim(),
+              document.getElementById('aq-o2').value.trim(),
+              document.getElementById('aq-o3').value.trim()
+            ],
+            ans: Number(document.getElementById('aq-ans').value)
+          });
+          persist();
+          toast('Quiz question added!');
+          render();
+        });
+
+        document.querySelectorAll('[data-del-q]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            db.quizzes = db.quizzes.filter(q => q.id !== btn.dataset.delQ);
+            persist();
+            toast('Question deleted.', 'info');
+            render();
+          });
+        });
+
+        // --- Bindings for Director Appearance Tab ---
+        document.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = THEME_PRESETS.find(x => x.id === btn.dataset.preset);
+            if (!p) return;
+            db.settings.primaryDark = p.primaryDark;
+            db.settings.accent = p.accent;
+            db.settings.secondary = p.secondary;
+            db.settings.pageBg = p.pageBg;
+            db.settings.cardBg = p.cardBg;
+            persist();
+            toast(`Applied "${p.name}" preset!`);
+            render();
+          });
+        });
+
+        document.getElementById('btn-reset-theme')?.addEventListener('click', () => {
+          db.settings = Object.assign({}, DEFAULT_SETTINGS);
+          persist();
+          toast('Theme & branding reset to default.', 'info');
+          render();
+        });
+
+        const colorBindings = [
+          ['set-primary', 'primaryDark'],
+          ['set-accent', 'accent'],
+          ['set-secondary', 'secondary'],
+          ['set-pagebg', 'pageBg'],
+          ['set-cardbg', 'cardBg']
+        ];
+        colorBindings.forEach(([id, key]) => {
+          document.getElementById(id)?.addEventListener('input', e => {
+            db.settings[key] = e.target.value;
+            applyTheme();
+          });
+          document.getElementById(id)?.addEventListener('change', e => {
+            db.settings[key] = e.target.value;
+            persist();
+            render();
+          });
+        });
+
+        document.getElementById('set-hero-overlay')?.addEventListener('change', e => {
+          db.settings.heroOverlay = Number(e.target.value);
+          persist();
+          render();
+        });
+
+        bindImageFileInput('file-logo', 'logoUrl');
+        bindImageFileInput('file-hero', 'heroBgUrl');
+        bindImageFileInput('file-cert', 'certImageUrl');
+
+        document.querySelectorAll('[data-clear-img]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            db.settings[btn.dataset.clearImg] = '';
+            persist();
+            toast('Image removed.', 'info');
+            render();
+          });
+        });
+
+        document.getElementById('btn-save-appearance')?.addEventListener('click', () => {
+          const logoUrlVal = document.getElementById('set-logo-url')?.value.trim();
+          const heroUrlVal = document.getElementById('set-hero-url')?.value.trim();
+          const certUrlVal = document.getElementById('set-cert-url')?.value.trim();
+
+          if (logoUrlVal) db.settings.logoUrl = logoUrlVal;
+          if (heroUrlVal) db.settings.heroBgUrl = heroUrlVal;
+          if (certUrlVal) db.settings.certImageUrl = certUrlVal;
+
+          db.settings.directorName = document.getElementById('set-director-name')?.value.trim() || 'Bro. Michael';
+          db.settings.tagline = document.getElementById('set-tagline')?.value.trim() || 'Musicianship • Discipline • Mentorship';
+
+          persist();
+          toast('Appearance & branding saved!');
+          render();
+        });
+      }
+
+      // Start App Immediately
+      render();
+    })();
+  </script>
+</body>
+</html>
